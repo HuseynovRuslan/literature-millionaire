@@ -25,15 +25,24 @@ public class AdminImportController : ControllerBase
         public string Token { get; set; } = string.Empty;
     }
 
+    public sealed class AnalyseRequest
+    {
+        public IFormFile? File { get; set; }
+        public int BookId { get; set; }
+        public int QuizModeId { get; set; }
+        public string? Category { get; set; }
+    }
+
     /// <summary>Reads the file and reports, row by row, what would happen. Nothing is written here.</summary>
     [HttpPost]
+    [Consumes("multipart/form-data")]
     [RequestSizeLimit(AdminQuestionImportService.MaxBytes + (1024 * 1024))]
     [RequestFormLimits(MultipartBodyLengthLimit = AdminQuestionImportService.MaxBytes + (1024 * 1024))]
     [ProducesResponseType(typeof(AdminImportReportDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Analyse([FromForm] IFormFile? file, [FromForm] int bookId, [FromForm] int quizModeId,
-        [FromForm] string? category, CancellationToken ct)
+    public async Task<IActionResult> Analyse([FromForm] AnalyseRequest request, CancellationToken ct)
     {
+        var file = request.File;
         if (file is null || file.Length == 0)
         {
             return Refused("EMPTY_FILE", "Fayl seçilməyib.");
@@ -42,7 +51,7 @@ public class AdminImportController : ControllerBase
         try
         {
             await using var stream = file.OpenReadStream();
-            return Ok(await _import.AnalyseAsync(stream, file.FileName, bookId, quizModeId, category, AdminAuth.Actor(User), ct));
+            return Ok(await _import.AnalyseAsync(stream, file.FileName, request.BookId, request.QuizModeId, request.Category, AdminAuth.Actor(User), ct));
         }
         catch (AdminImportException ex)
         {

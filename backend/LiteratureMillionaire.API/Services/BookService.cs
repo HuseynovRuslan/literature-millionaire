@@ -22,4 +22,15 @@ public class BookService : IBookService
             .Select(b => new BookListItemDto(b.Id, b.Title, b.Author, b.IsActive))
             .ToListAsync(ct);
     }
+
+    public async Task<IReadOnlyList<BookCatalogItemDto>> GetActiveCatalogAsync(CancellationToken ct = default)
+    {
+        return await _db.Books
+            .AsNoTracking()
+            .Where(b => b.IsActive)
+            .OrderBy(b => b.Title)
+            .ThenBy(b => b.Id)
+            .Select(b => new BookCatalogItemDto(b.Id, b.Title, b.Author, b.Description, b.CoverImageUrl))
+            .ToListAsync(ct);
+    }
 }

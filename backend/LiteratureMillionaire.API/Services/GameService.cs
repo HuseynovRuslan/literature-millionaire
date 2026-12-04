@@ -46,6 +46,8 @@ public class GameService : IGameService
     private readonly IMemoryCache _cache;
     private readonly ICampaignService _campaigns;
     private readonly ILeaderboardService _leaderboard;
+    private readonly IWalletService _wallet;
+    private readonly IGameTimerNotifier _timerNotifier;
     private readonly ILogger<GameService> _logger;
 
     public GameService(
@@ -53,12 +55,16 @@ public class GameService : IGameService
         IMemoryCache cache,
         ICampaignService campaigns,
         ILeaderboardService leaderboard,
+        IWalletService wallet,
+        IGameTimerNotifier timerNotifier,
         ILogger<GameService> logger)
     {
         _db = db;
         _cache = cache;
         _campaigns = campaigns;
         _leaderboard = leaderboard;
+        _wallet = wallet;
+        _timerNotifier = timerNotifier;
         _logger = logger;
     }
 
@@ -82,6 +88,8 @@ public class GameService : IGameService
             QuizMode = new QuizModeRefDto(campaign.QuizModeId, campaign.QuizModeSlug, campaign.QuizModeTitle),
             PassingScore = campaign.PassingScore,
             RewardTitle = campaign.RewardTitle,
+            RewardCoins = campaign.RewardCoins,
+            CoinsPerPoint = campaign.CoinsPerPoint,
             Questions = questions,
             QuestionDeadlineUtc = DateTime.UtcNow.Add(QuestionTime),
             ExpiresAt = DateTime.UtcNow.Add(SessionLifetime)
@@ -176,10 +184,14 @@ public class GameService : IGameService
         var points = session.PointsEarned + (isCorrect ? session.Current.Points : 0);
         var isLast = session.CurrentIndex + 1 >= session.TotalQuestions;
 
+        var coinsAwarded = 0;
+        var coinBalance = 0;
+
         if (isLast)
         {
             var passed = correct >= session.PassingScore;
-            await StoreResultAsync(session, correct, points, passed, ct);
+            coinsAwarded = passed ? Math.Max(0, session.RewardCoins + (points * session.CoinsPerPoint)) : 0;
+            coinBalance = await StoreResultAndAwardCoinsAsync(session, correct, points, passed, coinsAwarded, ct);
         }
 
         closed.SelectedDisplayOption = selected;
@@ -193,6 +205,16 @@ public class GameService : IGameService
         {
             session.IsGameOver = true;
             Store(session);
+
+            try
+            {
+                await _timerNotifier.NotifySessionEndedAsync(session.SessionId, "finished", ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogWarning("SignalR session-end push failed for session {SessionId} ({ExceptionType}).",
+                    session.SessionId, ex.GetType().Name);
+            }
 
             var review = await BuildReviewAsync(session, ct);
 
@@ -231,7 +253,9 @@ public class GameService : IGameService
                     PointsEarned: session.PointsEarned,
                     MaxPoints: session.MaxPoints,
                     QuizMode: session.QuizMode,
-                    Review: review));
+                    Review: review,
+                    CoinsAwarded: coinsAwarded,
+                    CoinBalance: coinBalance));
         }
 
         // The next question's clock starts now, on the server, regardless of client latency - plus the
@@ -241,6 +265,15 @@ public class GameService : IGameService
         // so nobody sees more than 10 s on the clock.
         session.QuestionDeadlineUtc = DateTime.UtcNow.Add(QuestionTime).Add(TransitionAllowance);
         Store(session);
+        try
+        {
+            await _timerNotifier.NotifyQuestionTransitionAsync(session, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning("SignalR timer sync push failed for session {SessionId} ({ExceptionType}).",
+                session.SessionId, ex.GetType().Name);
+        }
         var next = await LoadQuestionAsync(session.Current, ct);
 
         return new AnswerResultDto(
@@ -505,22 +538,33 @@ public class GameService : IGameService
         return GameException.DatabaseError();
     }
 
-    /// <summary>Writes the server-computed result exactly once (only where CompletedAtUtc is still null). Throws if nothing was stored, so no unstored result is ever reported.</summary>
-    private async Task StoreResultAsync(GameSession session, int correct, int points, bool passed, CancellationToken ct)
+    /// <summary>Writes the server-computed result and awards completion coins atomically in one transaction (only where CompletedAtUtc is still null).</summary>
+    private async Task<int> StoreResultAndAwardCoinsAsync(
+        GameSession session, int correct, int points, bool passed, int coinsAwarded, CancellationToken ct)
     {
+        await using var tx = await _db.Database.BeginTransactionAsync(ct);
+
         var rows = await _db.QuizAttempts
             .Where(a => a.Id == session.AttemptId && a.CompletedAtUtc == null)
             .ExecuteUpdateAsync(set => set
                 .SetProperty(a => a.CompletedAtUtc, DateTime.UtcNow)
                 .SetProperty(a => a.CorrectAnswers, correct)
                 .SetProperty(a => a.PointsEarned, points)
-                .SetProperty(a => a.Passed, passed), ct);
+                .SetProperty(a => a.Passed, passed)
+                .SetProperty(a => a.CoinsAwarded, coinsAwarded), ct);
 
         if (rows != 1)
         {
+            await tx.RollbackAsync(ct);
             _logger.LogError("Result for attempt {AttemptId} could not be stored (rows affected: {Rows}).", session.AttemptId, rows);
             throw new InvalidOperationException($"Result for attempt {session.AttemptId} could not be stored.");
         }
+
+        var description = $"{session.QuizMode.Title} — yarış mükafatı ({correct}/{session.TotalQuestions} düzgün, {points} xal)";
+        var balance = await _wallet.AwardQuizCoinsAsync(session.ParticipantId, session.AttemptId, coinsAwarded, description, ct);
+
+        await tx.CommitAsync(ct);
+        return balance;
     }
 
     /// <summary>
@@ -593,5 +637,5 @@ public class GameService : IGameService
         });
     }
 
-    private static string CacheKey(Guid sessionId) => $"game-session:{sessionId}";
+    private static string CacheKey(Guid sessionId) => GameSession.CacheKey(sessionId);
 }

@@ -48,6 +48,9 @@ public static class DbSeeder
 
         // Generated "Green Garden Kolleksiyası" bank: the nursery catalogue, one question per entry.
         await GreenGardenSeed.SeedAsync(db, ct);
+
+        // Starter reward shop products (seeded once when table is empty).
+        await ShopSeed.SeedAsync(db, ct);
     }
 
     /// <summary>

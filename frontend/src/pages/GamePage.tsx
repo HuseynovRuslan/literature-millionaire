@@ -7,6 +7,7 @@ import { FlagStripe, Octagram } from '../components/arena/NationalMotifs'
 import GameResult from './GameResult'
 import SessionExpired from './SessionExpired'
 import { useGame } from '../game/GameContext'
+import { useGameTimerHub } from '../hooks/useGameTimerHub'
 import * as sound from '../game/sound'
 import { SessionInvalidError } from '../game/errors'
 import { ANSWER_OPTIONS, optionText, type AnswerOption, type AnswerResult } from '../types/game'
@@ -36,7 +37,6 @@ export default function GamePage() {
   // Leaving mid-quiz is asked for before it happens: a stray tap must not end a round somebody is playing.
   const [askingQuit, setAskingQuit] = useState(false)
   const [phase, setPhase] = useState<Phase>({ kind: 'open' })
-  const [now, setNow] = useState(() => Date.now())
   const [sendError, setSendError] = useState<string | null>(null)
   const timer = useRef<number | null>(null)
   const leaveTimer = useRef<number | null>(null)
@@ -46,8 +46,18 @@ export default function GamePage() {
   const questionShownAt = useRef(Date.now())
 
   const q = state.question
-  const deadline = state.questionExpiresAtUtc ? Date.parse(state.questionExpiresAtUtc) : null
-  const remainingMs = deadline === null ? Infinity : Math.max(0, deadline - now)
+  const { remainingMs, syncMode } = useGameTimerHub({
+    active: state.status === 'playing',
+    sessionId: state.sessionId,
+    questionId: q?.id ?? null,
+    fallbackExpiresAtUtc: state.questionExpiresAtUtc,
+    onServerExpired: (expiredQuestionId) => {
+      if (state.status !== 'playing' || !q || q.id !== expiredQuestionId) return
+      if (phase.kind !== 'open' || timeoutSentFor.current === expiredQuestionId) return
+      timeoutSentFor.current = expiredQuestionId
+      void reportTimeout(0)
+    },
+  })
   const total = state.secondsPerQuestion
   // Cap at the API value: network latency can put the deadline a few ms beyond N seconds, which would round up to N+1.
   const remainingSec = Math.min(total, Math.ceil(remainingMs / 1000))
@@ -55,13 +65,6 @@ export default function GamePage() {
   const urgentSeconds = Math.max(5, Math.round(total / 3))
   const [imageFailed, setImageFailed] = useState(false)
   const [soundOn, setSoundOn] = useState(() => sound.isEnabled())
-
-  // Visual countdown only: it mirrors the backend deadline; the backend decides lateness.
-  useEffect(() => {
-    if (state.status !== 'playing') return
-    const id = window.setInterval(() => setNow(Date.now()), 200)
-    return () => window.clearInterval(id)
-  }, [state.status])
 
   // Atmosphere: the heartbeat quickens with the step of the climb and with the clock. It knows nothing
   // about answers, and it stops as soon as the screen is left.
@@ -205,6 +208,7 @@ export default function GamePage() {
           urgent={urgent}
           expired={remainingMs <= 0}
           quizModeTitle={state.quizMode?.title ?? ''}
+          syncMode={syncMode}
           soundOn={soundOn}
           onToggleSound={() => {
             const next = !soundOn

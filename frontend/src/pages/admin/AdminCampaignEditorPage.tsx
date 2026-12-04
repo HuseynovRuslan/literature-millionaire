@@ -90,6 +90,8 @@ function initialInput(options: CampaignOptions, editing: AdminCampaign | null, f
     endDate: options.today,
     passingScore: 8,
     rewardTitle: '',
+    rewardCoins: 50,
+    coinsPerPoint: 2,
     imageQuestionsPerQuiz: 2,
     isEnabled: true,
   }
@@ -249,6 +251,21 @@ function CampaignForm({ options, editing, initial, onSignedOut }: {
         <input id="campaign-reward" type="text" maxLength={200} className="field min-h-12 w-full rounded-xl px-3" value={form.rewardTitle}
           aria-invalid={Boolean(errors.rewardTitle)} onChange={(e) => set('rewardTitle', e.target.value)} />
       </Field>
+
+      <div className="grid gap-5 sm:grid-cols-2">
+        <Field label="Keçid mükafatı (baza koin)" errors={errors.rewardCoins} htmlFor="campaign-reward-coins"
+          hint="Oyunçu keçid balını topladıqda verilən sabit koin sayı.">
+          <input id="campaign-reward-coins" type="number" min={0} max={10000} inputMode="numeric" className="field min-h-12 w-full rounded-xl px-3"
+            value={form.rewardCoins} aria-invalid={Boolean(errors.rewardCoins)}
+            onChange={(e) => set('rewardCoins', Math.max(0, Number(e.target.value) || 0))} />
+        </Field>
+        <Field label="Hər xal üçün bonus (koin)" errors={errors.coinsPerPoint} htmlFor="campaign-coins-per-point"
+          hint={`Maksimal nəticədə: ${form.rewardCoins + 20 * form.coinsPerPoint} koin (20 xal × ${form.coinsPerPoint} + ${form.rewardCoins}).`}>
+          <input id="campaign-coins-per-point" type="number" min={0} max={100} inputMode="numeric" className="field min-h-12 w-full rounded-xl px-3"
+            value={form.coinsPerPoint} aria-invalid={Boolean(errors.coinsPerPoint)}
+            onChange={(e) => set('coinsPerPoint', Math.max(0, Number(e.target.value) || 0))} />
+        </Field>
+      </div>
 
       <label className="flex items-start gap-3 rounded-2xl bg-white/[0.04] px-4 py-3 ring-1 ring-white/10">
         <input type="checkbox" className="mt-1 size-5 accent-brand" checked={form.isEnabled} onChange={(e) => set('isEnabled', e.target.checked)} />

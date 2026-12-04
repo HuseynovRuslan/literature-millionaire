@@ -153,6 +153,59 @@ namespace LiteratureMillionaire.API.Data.Migrations
                     b.ToTable("Books", (string)null);
                 });
 
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.CoinTransaction", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Amount")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("BalanceAfter")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("ReferenceId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReferenceType")
+                        .HasMaxLength(32)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParticipantId", "CreatedAtUtc");
+
+                    b.HasIndex("Kind", "ReferenceType", "ReferenceId");
+
+                    b.ToTable("CoinTransactions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CoinTransactions_BalanceAfter", "\"BalanceAfter\" >= 0");
+
+                            t.HasCheckConstraint("CK_CoinTransactions_Kind", "\"Kind\" IN ('quiz_reward', 'shop_purchase', 'order_refund', 'admin_adjustment')");
+                        });
+                });
+
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.MonthlyCampaign", b =>
                 {
                     b.Property<int>("Id")
@@ -163,6 +216,11 @@ namespace LiteratureMillionaire.API.Data.Migrations
 
                     b.Property<int?>("BookId")
                         .HasColumnType("integer");
+
+                    b.Property<int>("CoinsPerPoint")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(2);
 
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
@@ -180,6 +238,11 @@ namespace LiteratureMillionaire.API.Data.Migrations
 
                     b.Property<int>("QuizModeId")
                         .HasColumnType("integer");
+
+                    b.Property<int>("RewardCoins")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(50);
 
                     b.Property<string>("RewardTitle")
                         .IsRequired()
@@ -199,11 +262,15 @@ namespace LiteratureMillionaire.API.Data.Migrations
 
                     b.ToTable("MonthlyCampaigns", null, t =>
                         {
+                            t.HasCheckConstraint("CK_MonthlyCampaigns_CoinsPerPoint", "\"CoinsPerPoint\" >= 0");
+
                             t.HasCheckConstraint("CK_MonthlyCampaigns_DateRange", "\"EndDate\" >= \"StartDate\"");
 
                             t.HasCheckConstraint("CK_MonthlyCampaigns_ImageQuestionsPerQuiz", "\"ImageQuestionsPerQuiz\" BETWEEN 0 AND 10");
 
                             t.HasCheckConstraint("CK_MonthlyCampaigns_PassingScore", "\"PassingScore\" BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("CK_MonthlyCampaigns_RewardCoins", "\"RewardCoins\" >= 0");
                         });
                 });
 
@@ -214,6 +281,11 @@ namespace LiteratureMillionaire.API.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CoinBalance")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
@@ -243,8 +315,46 @@ namespace LiteratureMillionaire.API.Data.Migrations
 
                     b.ToTable("Participants", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Participants_CoinBalance", "\"CoinBalance\" >= 0");
+
                             t.HasCheckConstraint("CK_Participants_Identity", "(\"NormalizedPhoneNumber\" IS NOT NULL AND \"Email\" IS NULL) OR (\"NormalizedPhoneNumber\" IS NULL AND \"Email\" IS NOT NULL)");
                         });
+                });
+
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.PlayerSession", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("RevokedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("ParticipantId", "ExpiresAtUtc");
+
+                    b.ToTable("PlayerSessions", (string)null);
                 });
 
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.Question", b =>
@@ -356,6 +466,11 @@ namespace LiteratureMillionaire.API.Data.Migrations
                     b.Property<int>("CampaignId")
                         .HasColumnType("integer");
 
+                    b.Property<int>("CoinsAwarded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime?>("CompletedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -449,6 +564,155 @@ namespace LiteratureMillionaire.API.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.ShopOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("OrderCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("ParticipantId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ProductNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResolvedByAdmin")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("SelectedSize")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("TotalCoins")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UnitPriceCoins")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderCode")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId");
+
+                    b.HasIndex("ParticipantId", "CreatedAtUtc");
+
+                    b.HasIndex("Status", "CreatedAtUtc");
+
+                    b.ToTable("ShopOrders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ShopOrders_Quantity", "\"Quantity\" BETWEEN 1 AND 10");
+
+                            t.HasCheckConstraint("CK_ShopOrders_Status", "\"Status\" IN ('pending', 'fulfilled', 'cancelled')");
+
+                            t.HasCheckConstraint("CK_ShopOrders_TotalCoins", "\"TotalCoins\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.ShopProduct", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AvailableSizes")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<int>("DisplayOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<int>("PriceCoins")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("RequiresSize")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<int?>("StockQuantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsActive", "DisplayOrder");
+
+                    b.ToTable("ShopProducts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ShopProducts_PriceCoins", "\"PriceCoins\" > 0");
+
+                            t.HasCheckConstraint("CK_ShopProducts_StockQuantity", "\"StockQuantity\" IS NULL OR \"StockQuantity\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.UploadedImage", b =>
                 {
                     b.Property<int>("Id")
@@ -506,8 +770,19 @@ namespace LiteratureMillionaire.API.Data.Migrations
 
                     b.ToTable("UploadedImages", null, t =>
                         {
-                            t.HasCheckConstraint("CK_UploadedImages_Kind", "\"Kind\" IN ('question', 'cover')");
+                            t.HasCheckConstraint("CK_UploadedImages_Kind", "\"Kind\" IN ('question', 'cover', 'product')");
                         });
+                });
+
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.CoinTransaction", b =>
+                {
+                    b.HasOne("LiteratureMillionaire.API.Entities.Participant", "Participant")
+                        .WithMany("CoinTransactions")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
                 });
 
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.MonthlyCampaign", b =>
@@ -526,6 +801,17 @@ namespace LiteratureMillionaire.API.Data.Migrations
                     b.Navigation("Book");
 
                     b.Navigation("QuizMode");
+                });
+
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.PlayerSession", b =>
+                {
+                    b.HasOne("LiteratureMillionaire.API.Entities.Participant", "Participant")
+                        .WithMany("Sessions")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
                 });
 
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.Question", b =>
@@ -564,6 +850,25 @@ namespace LiteratureMillionaire.API.Data.Migrations
                     b.Navigation("Participant");
                 });
 
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.ShopOrder", b =>
+                {
+                    b.HasOne("LiteratureMillionaire.API.Entities.Participant", "Participant")
+                        .WithMany("ShopOrders")
+                        .HasForeignKey("ParticipantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("LiteratureMillionaire.API.Entities.ShopProduct", "Product")
+                        .WithMany("Orders")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Participant");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.Book", b =>
                 {
                     b.Navigation("Campaigns");
@@ -572,6 +877,17 @@ namespace LiteratureMillionaire.API.Data.Migrations
             modelBuilder.Entity("LiteratureMillionaire.API.Entities.Participant", b =>
                 {
                     b.Navigation("Attempts");
+
+                    b.Navigation("CoinTransactions");
+
+                    b.Navigation("Sessions");
+
+                    b.Navigation("ShopOrders");
+                });
+
+            modelBuilder.Entity("LiteratureMillionaire.API.Entities.ShopProduct", b =>
+                {
+                    b.Navigation("Orders");
                 });
 #pragma warning restore 612, 618
         }

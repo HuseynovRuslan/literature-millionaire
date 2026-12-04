@@ -11,6 +11,8 @@ public sealed record AdminCampaignDto(
     DateOnly EndDate,
     int PassingScore,
     string RewardTitle,
+    int RewardCoins,
+    int CoinsPerPoint,
     int ImageQuestionsPerQuiz,
     bool IsEnabled,
     // "running", "scheduled", "ended" or "disabled".
@@ -46,6 +48,8 @@ public sealed class AdminCampaignInput
     public DateOnly? EndDate { get; set; }
     public int PassingScore { get; set; }
     public string? RewardTitle { get; set; }
+    public int RewardCoins { get; set; } = Entities.MonthlyCampaign.DefaultRewardCoins;
+    public int CoinsPerPoint { get; set; } = Entities.MonthlyCampaign.DefaultCoinsPerPoint;
     public int ImageQuestionsPerQuiz { get; set; }
     public bool IsEnabled { get; set; }
 }

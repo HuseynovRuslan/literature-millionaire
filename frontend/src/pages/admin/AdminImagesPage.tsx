@@ -14,6 +14,7 @@ import { useAdmin } from './adminContext'
 const KINDS: { value: ImageKind; label: string; hint: string }[] = [
   { value: 'question', label: 'Sual şəkli', hint: 'Oyunda sualın üstündə göstərilir.' },
   { value: 'cover', label: 'Kitab üz qabığı', hint: 'Ayın kitabı kartında göstərilir.' },
+  { value: 'product', label: 'Mağaza məhsulu', hint: 'Koin mağazasındakı məhsul kartlarında göstərilir.' },
 ]
 
 function kilobytes(bytes: number): string {

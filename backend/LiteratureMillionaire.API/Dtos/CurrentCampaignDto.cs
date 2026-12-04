@@ -9,7 +9,10 @@ public record CurrentCampaignDto(
     string RewardTitle,
     int QuestionCount,
     // Null only when the campaign has no book (possible for quiz modes other than "Ayın Kitabı").
-    CampaignBookDto? Book);
+    CampaignBookDto? Book,
+    int RewardCoins = 0,
+    int CoinsPerPoint = 0,
+    int MaxRewardCoins = 0);
 
 public record CampaignBookDto(
     int Id,

@@ -12,7 +12,10 @@ public record CampaignSummaryDto(
     int ImageQuestionsPerQuiz,
     QuizModeDto QuizMode,
     // Null when the campaign has no book (only "Ayın Kitabı" campaigns require one).
-    CampaignBookDto? Book);
+    CampaignBookDto? Book,
+    int RewardCoins = 0,
+    int CoinsPerPoint = 0,
+    int MaxRewardCoins = 0);
 
 /// <summary>Public description of a quiz mode.</summary>
 /// <param name="IsPreview">The bank is playable but unfinished; the card says so.</param>

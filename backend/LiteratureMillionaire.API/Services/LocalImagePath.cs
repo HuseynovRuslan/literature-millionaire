@@ -17,6 +17,10 @@ public static partial class LocalImagePath
     public static bool IsQuestionImage(string? path) =>
         !string.IsNullOrWhiteSpace(path) && Matches(path, QuestionRegex());
 
+    /// <summary>A shop product picture: empty, a shipped /images file, or an uploaded /uploads/products file.</summary>
+    public static bool IsProductImage(string? path) =>
+        string.IsNullOrWhiteSpace(path) || Matches(path, ProductRegex());
+
     private static bool Matches(string path, Regex pattern) =>
         !path.Contains("..", StringComparison.Ordinal) && pattern.IsMatch(path.Trim());
 
@@ -27,4 +31,7 @@ public static partial class LocalImagePath
 
     [GeneratedRegex(@"^(/question-images/[A-Za-z0-9._-]+\.(webp|png|jpg|jpeg)|/uploads/questions/[0-9a-f]{32}\.webp)\z", RegexOptions.IgnoreCase)]
     private static partial Regex QuestionRegex();
+
+    [GeneratedRegex(@"^(/images/[A-Za-z0-9._-]+\.(webp|png|jpg|jpeg)|/uploads/products/[0-9a-f]{32}\.webp)\z", RegexOptions.IgnoreCase)]
+    private static partial Regex ProductRegex();
 }

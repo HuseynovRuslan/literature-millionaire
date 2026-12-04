@@ -49,6 +49,7 @@ public sealed class ImageUploadService : IImageUploadService
     /// <summary>Longest edge kept, per kind. A question picture fills a card; a cover is shown smaller.</summary>
     private const int QuestionMaxEdge = 1600;
     private const int CoverMaxEdge = 1200;
+    private const int ProductMaxEdge = 1200;
 
     private const int WebpQuality = 82;
 
@@ -80,13 +81,19 @@ public sealed class ImageUploadService : IImageUploadService
 
     public async Task<StoredImage> StoreAsync(Stream content, string kind, string originalFileName, AdminActor actor, CancellationToken ct = default)
     {
-        if (kind is not (UploadedImage.KindQuestion or UploadedImage.KindCover))
+        if (kind is not (UploadedImage.KindQuestion or UploadedImage.KindCover or UploadedImage.KindProduct))
         {
             throw new ImageUploadException("UNKNOWN_KIND", "Şəklin növü seçilməyib.");
         }
 
         var source = await ReadAsync(content, ct);
-        var (webp, width, height) = ToWebp(source, kind == UploadedImage.KindCover ? CoverMaxEdge : QuestionMaxEdge);
+        var maxEdge = kind switch
+        {
+            UploadedImage.KindCover => CoverMaxEdge,
+            UploadedImage.KindProduct => ProductMaxEdge,
+            _ => QuestionMaxEdge,
+        };
+        var (webp, width, height) = ToWebp(source, maxEdge);
 
         var hash = Convert.ToHexString(SHA256.HashData(webp))[..32].ToLowerInvariant();
         var url = _storage.Save(kind, hash, webp);
@@ -260,7 +267,12 @@ public sealed class UploadStorage
 
     public string Root => _root;
 
-    public static string FolderFor(string kind) => kind == UploadedImage.KindCover ? "covers" : "questions";
+    public static string FolderFor(string kind) => kind switch
+    {
+        UploadedImage.KindCover => "covers",
+        UploadedImage.KindProduct => "products",
+        _ => "questions",
+    };
 
     /// <summary>Writes the file unless it is already there (same content, same name), and returns its site path.</summary>
     public string Save(string kind, string hash, byte[] webp)

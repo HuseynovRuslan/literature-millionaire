@@ -123,6 +123,9 @@ export default function CategoryCard({
           <li className="flex items-center gap-1.5"><ListIcon className="size-[1.05em] text-fg-3" />{campaign.questionCount} sual</li>
           <li className="flex items-center gap-1.5"><TargetIcon className="size-[1.05em] text-fg-3" />Keçid {campaign.passingScore}/{campaign.questionCount}</li>
           <li>1 cəhd</li>
+          {(campaign.maxRewardCoins ?? 0) > 0 && (
+            <li className="font-extrabold text-sun">✦ {campaign.maxRewardCoins}-dək koin</li>
+          )}
         </ul>
 
         {campaign.rewardTitle.trim() && (

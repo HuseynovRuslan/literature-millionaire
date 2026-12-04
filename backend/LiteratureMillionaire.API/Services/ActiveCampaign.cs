@@ -8,6 +8,8 @@ public sealed record ActiveCampaign(
     int CampaignId,
     int PassingScore,
     string RewardTitle,
+    int RewardCoins,
+    int CoinsPerPoint,
     int ImageQuestionsPerQuiz,
     int QuizModeId,
     string QuizModeSlug,

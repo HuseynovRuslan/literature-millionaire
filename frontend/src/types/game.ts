@@ -96,6 +96,10 @@ export interface QuizResult {
   quizMode: QuizModeRef
   /** Every question with its correct answer. Empty only for a result the server could not describe. */
   review: QuizAnswerReview[]
+  /** Coins awarded for passing this attempt (0 when failed). */
+  coinsAwarded?: number
+  /** Participant's updated total coin balance after this attempt. */
+  coinBalance?: number
 }
 
 /** Progression after an answer or timeout. Carries no correctness information until the final result. */

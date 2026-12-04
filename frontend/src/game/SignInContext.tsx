@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { endQrLogin } from '../api/qrLogin'
+import { createPlayerSession, getWallet, revokePlayerSession } from '../api/shop'
 
 /**
  * Who has signed in, by whichever door: QRLog vouched for a phone, or an emailed code proved an address. Either
@@ -31,6 +32,12 @@ interface SignInContextValue {
   afterSignOut: () => Promise<void>
   /** What the email form held last, so it comes back filled in after a sign-out or an expired ticket. */
   lastEmail: { fullName: string; email: string }
+  /** Bearer token minted for the signed-in player (memory only on kiosk, revoked on signOut). */
+  playerToken: string | null
+  /** Player's current spendable coin balance (null while loading or signed out). */
+  coinBalance: number | null
+  setCoinBalance: (balance: number) => void
+  refreshWallet: () => Promise<void>
 }
 
 const SignInContext = createContext<SignInContextValue | null>(null)
@@ -44,20 +51,49 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState<SignedIn | null>(null)
   const [startFresh, setStartFresh] = useState(false)
   const [lastEmail, setLastEmail] = useState({ fullName: '', email: '' })
+  const [playerToken, setPlayerToken] = useState<string | null>(null)
+  const [coinBalance, setCoinBalance] = useState<number | null>(null)
+  const tokenRef = useRef<string | null>(null)
   const ending = useRef<Promise<void>>(Promise.resolve())
 
   const signIn = useCallback((identity: SignedIn) => {
     if (identity.method === 'email') setLastEmail({ fullName: identity.fullName, email: identity.email })
     setSignedIn(identity)
+    void createPlayerSession({ signInTicket: identity.signInTicket })
+      .then((session) => {
+        tokenRef.current = session.playerToken
+        setPlayerToken(session.playerToken)
+        setCoinBalance(session.coinBalance)
+      })
+      .catch(() => {
+        // Fallback: ticket itself can still query wallet while valid.
+      })
   }, [])
 
   const signOut = useCallback(async () => {
+    const tokenToRevoke = tokenRef.current
+    tokenRef.current = null
     setSignedIn(null)
+    setPlayerToken(null)
+    setCoinBalance(null)
     setStartFresh(true)
-    const ended = endQrLogin()
+    const ended = Promise.all([
+      endQrLogin(),
+      tokenToRevoke ? revokePlayerSession(tokenToRevoke) : Promise.resolve(),
+    ]).then(() => undefined)
     ending.current = ended
     await ended
   }, [])
+
+  const refreshWallet = useCallback(async () => {
+    if (!tokenRef.current && !signedIn?.signInTicket) return
+    try {
+      const wallet = await getWallet({ playerToken: tokenRef.current, signInTicket: signedIn?.signInTicket })
+      setCoinBalance(wallet.coinBalance)
+    } catch {
+      // Keep last known balance on transient network errors.
+    }
+  }, [signedIn?.signInTicket])
 
   const afterSignOut = useCallback(() => ending.current, [])
 
@@ -68,8 +104,8 @@ export function SignInProvider({ children }: { children: ReactNode }) {
   }, [signedIn, signOut])
 
   const value = useMemo(
-    () => ({ signedIn, signIn, signOut, startFresh, afterSignOut, lastEmail }),
-    [signedIn, signIn, signOut, startFresh, afterSignOut, lastEmail],
+    () => ({ signedIn, signIn, signOut, startFresh, afterSignOut, lastEmail, playerToken, coinBalance, setCoinBalance, refreshWallet }),
+    [signedIn, signIn, signOut, startFresh, afterSignOut, lastEmail, playerToken, coinBalance, refreshWallet],
   )
   return <SignInContext.Provider value={value}>{children}</SignInContext.Provider>
 }

@@ -59,6 +59,8 @@ public class GameSession
     public required QuizModeRefDto QuizMode { get; init; }
     public required int PassingScore { get; init; }
     public required string RewardTitle { get; init; }
+    public required int RewardCoins { get; init; }
+    public required int CoinsPerPoint { get; init; }
 
     /// <summary>Ordered questions for this session (QuizRules.QuestionsPerQuiz of them, from the campaign's quiz mode).</summary>
     public required IReadOnlyList<SessionQuestion> Questions { get; init; }
@@ -95,4 +97,6 @@ public class GameSession
     public int MaxPoints => Questions.Sum(q => q.Points);
 
     public bool Passed => CorrectAnswers >= PassingScore;
+
+    public static string CacheKey(Guid sessionId) => $"game-session:{sessionId}";
 }

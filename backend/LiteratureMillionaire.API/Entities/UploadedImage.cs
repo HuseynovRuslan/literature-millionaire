@@ -11,10 +11,11 @@ public class UploadedImage
 {
     public const string KindQuestion = "question";
     public const string KindCover = "cover";
+    public const string KindProduct = "product";
 
     public int Id { get; set; }
 
-    /// <summary><see cref="KindQuestion"/> or <see cref="KindCover"/>: decides the size it is stored at and its folder.</summary>
+    /// <summary><see cref="KindQuestion"/>, <see cref="KindCover"/> or <see cref="KindProduct"/>: decides the size it is stored at and its folder.</summary>
     public string Kind { get; set; } = string.Empty;
 
     /// <summary>First 32 hex characters of the SHA-256 of the stored WebP. Unique per kind.</summary>

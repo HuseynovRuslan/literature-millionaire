@@ -27,16 +27,24 @@ public class AdminUploadsController : ControllerBase
             i.OriginalFileName, i.UploadedAtUtc, i.UploadedBy, AlreadyExisted: false)).ToList());
     }
 
+    public sealed class UploadRequest
+    {
+        public IFormFile? File { get; set; }
+        public string? Kind { get; set; }
+    }
+
     /// <summary>Stores one picture, re-encoded by the server (see <see cref="ImageUploadService"/>).</summary>
     [HttpPost]
+    [Consumes("multipart/form-data")]
     // A little over the service's own limit, so an oversized file is answered by the service's message
     // rather than by the pipeline cutting the connection.
     [RequestSizeLimit(ImageUploadService.MaxBytes + (1024 * 1024))]
     [RequestFormLimits(MultipartBodyLengthLimit = ImageUploadService.MaxBytes + (1024 * 1024))]
     [ProducesResponseType(typeof(UploadedImageDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Upload([FromForm] IFormFile? file, [FromForm] string? kind, CancellationToken ct)
+    public async Task<IActionResult> Upload([FromForm] UploadRequest request, CancellationToken ct)
     {
+        var file = request.File;
         if (file is null || file.Length == 0)
         {
             return Refused("EMPTY_FILE", "Şəkil seçilməyib.");
@@ -45,7 +53,7 @@ public class AdminUploadsController : ControllerBase
         try
         {
             await using var stream = file.OpenReadStream();
-            var stored = await _uploads.StoreAsync(stream, kind ?? string.Empty, file.FileName, AdminAuth.Actor(User), ct);
+            var stored = await _uploads.StoreAsync(stream, request.Kind ?? string.Empty, file.FileName, AdminAuth.Actor(User), ct);
             var image = stored.Image;
             return StatusCode(StatusCodes.Status201Created, new UploadedImageDto(image.Id, image.Kind, image.Url,
                 image.Width, image.Height, image.Bytes, image.OriginalFileName, image.UploadedAtUtc, image.UploadedBy,

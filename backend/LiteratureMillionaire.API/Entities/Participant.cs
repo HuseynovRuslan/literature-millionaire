@@ -17,5 +17,11 @@ public class Participant
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>Current spendable coin balance. Never negative (enforced by DB CHECK and atomic updates).</summary>
+    public int CoinBalance { get; set; }
+
     public ICollection<QuizAttempt> Attempts { get; set; } = new List<QuizAttempt>();
+    public ICollection<CoinTransaction> CoinTransactions { get; set; } = new List<CoinTransaction>();
+    public ICollection<ShopOrder> ShopOrders { get; set; } = new List<ShopOrder>();
+    public ICollection<PlayerSession> Sessions { get; set; } = new List<PlayerSession>();
 }

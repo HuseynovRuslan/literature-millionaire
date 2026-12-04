@@ -1,5 +1,6 @@
 import BrandMark from '../national/BrandMark'
 import { PRODUCT_NAME } from '../national/KioskBrand'
+import type { TimerSyncMode } from '../../hooks/useGameTimerHub'
 import GameTimer from './GameTimer'
 
 /**
@@ -14,6 +15,7 @@ export default function GameStageHeader({
   urgent,
   expired,
   quizModeTitle,
+  syncMode = 'fallback',
   soundOn,
   onToggleSound,
   onQuit,
@@ -26,6 +28,8 @@ export default function GameStageHeader({
   expired: boolean
   /** Category the session is playing, from the server's start/session data. Empty string renders nothing. */
   quizModeTitle: string
+  /** SignalR real-time timer connection status. */
+  syncMode?: TimerSyncMode
   /** Whether the atmosphere is audible; the toggle is here so a venue can silence the kiosk mid-round. */
   soundOn: boolean
   onToggleSound: () => void
@@ -90,6 +94,15 @@ export default function GameStageHeader({
           <p data-testid="question-counter" className="font-display text-[clamp(1.3rem,2vw,2.3rem)] font-extrabold leading-none max-sm:text-[1.05rem]">
             Sual {questionNumber} <span className="text-fg-3">/ {totalQuestions}</span>
           </p>
+          {syncMode === 'live' && (
+            <span
+              data-testid="timer-live-badge"
+              className="inline-flex items-center gap-1.5 rounded-full bg-ok/10 px-2.5 py-0.5 text-[0.7rem] font-bold uppercase tracking-[0.12em] text-ok ring-1 ring-ok/30 max-sm:hidden"
+            >
+              <span className="size-1.5 rounded-full bg-ok animate-pulse" aria-hidden="true" />
+              Canlı taymer
+            </span>
+          )}
         </div>
         <div
           role="progressbar"

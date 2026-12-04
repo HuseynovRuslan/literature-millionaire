@@ -174,6 +174,16 @@ public sealed class AdminCampaignService : IAdminCampaignService
             Add(errors, "imageQuestionsPerQuiz", $"Şəkilli sualların sayı 0 ilə {QuizRules.QuestionsPerQuiz} arasında olmalıdır.");
         }
 
+        if (input.RewardCoins is < 0 or > MonthlyCampaign.MaxRewardCoins)
+        {
+            Add(errors, "rewardCoins", $"Baza koin mükafatı 0 ilə {MonthlyCampaign.MaxRewardCoins} arasında olmalıdır.");
+        }
+
+        if (input.CoinsPerPoint is < 0 or > MonthlyCampaign.MaxCoinsPerPoint)
+        {
+            Add(errors, "coinsPerPoint", $"Hər xal üçün bonus koin 0 ilə {MonthlyCampaign.MaxCoinsPerPoint} arasında olmalıdır.");
+        }
+
         var reward = input.RewardTitle?.Trim() ?? string.Empty;
         if (reward.Length == 0)
         {
@@ -376,6 +386,8 @@ public sealed class AdminCampaignService : IAdminCampaignService
         campaign.EndDate = input.EndDate!.Value;
         campaign.PassingScore = input.PassingScore;
         campaign.RewardTitle = input.RewardTitle!.Trim();
+        campaign.RewardCoins = input.RewardCoins;
+        campaign.CoinsPerPoint = input.CoinsPerPoint;
         campaign.ImageQuestionsPerQuiz = input.ImageQuestionsPerQuiz;
         campaign.IsEnabled = input.IsEnabled;
     }
@@ -393,6 +405,8 @@ public sealed class AdminCampaignService : IAdminCampaignService
             c.EndDate,
             c.PassingScore,
             c.RewardTitle,
+            c.RewardCoins,
+            c.CoinsPerPoint,
             c.ImageQuestionsPerQuiz,
             c.IsEnabled,
             Status(c, context.Today),
@@ -402,10 +416,10 @@ public sealed class AdminCampaignService : IAdminCampaignService
     }
 
     private sealed record CampaignSnapshot(int QuizModeId, int? BookId, DateOnly StartDate, DateOnly EndDate, int PassingScore,
-        string RewardTitle, int ImageQuestionsPerQuiz, bool IsEnabled);
+        string RewardTitle, int RewardCoins, int CoinsPerPoint, int ImageQuestionsPerQuiz, bool IsEnabled);
 
     private static CampaignSnapshot Snapshot(MonthlyCampaign c) =>
-        new(c.QuizModeId, c.BookId, c.StartDate, c.EndDate, c.PassingScore, c.RewardTitle, c.ImageQuestionsPerQuiz, c.IsEnabled);
+        new(c.QuizModeId, c.BookId, c.StartDate, c.EndDate, c.PassingScore, c.RewardTitle, c.RewardCoins, c.CoinsPerPoint, c.ImageQuestionsPerQuiz, c.IsEnabled);
 
     /// <summary>What an edit changed, in words, for the audit trail: "Bitmə tarixi: 30.09.2026 → 31.10.2026".</summary>
     private static List<string> Changes(CampaignSnapshot before, CampaignSnapshot after, Context context)
@@ -423,6 +437,8 @@ public sealed class AdminCampaignService : IAdminCampaignService
         Compare("Bitmə tarixi", before.EndDate, after.EndDate, Date);
         Compare("Keçid balı", before.PassingScore, after.PassingScore, v => v.ToString(CultureInfo.InvariantCulture));
         Compare("Mükafat", before.RewardTitle, after.RewardTitle, v => $"\"{v}\"");
+        Compare("Baza koin", before.RewardCoins, after.RewardCoins, v => v.ToString(CultureInfo.InvariantCulture));
+        Compare("Xal bonusu (koin)", before.CoinsPerPoint, after.CoinsPerPoint, v => v.ToString(CultureInfo.InvariantCulture));
         Compare("Şəkilli sual", before.ImageQuestionsPerQuiz, after.ImageQuestionsPerQuiz, v => v.ToString(CultureInfo.InvariantCulture));
         return changes;
     }

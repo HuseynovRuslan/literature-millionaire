@@ -86,6 +86,8 @@ export interface AdminCampaign {
   endDate: string
   passingScore: number
   rewardTitle: string
+  rewardCoins: number
+  coinsPerPoint: number
   imageQuestionsPerQuiz: number
   isEnabled: boolean
   status: CampaignStatus
@@ -113,6 +115,8 @@ export interface CampaignInput {
   endDate: string
   passingScore: number
   rewardTitle: string
+  rewardCoins: number
+  coinsPerPoint: number
   imageQuestionsPerQuiz: number
   isEnabled: boolean
 }
@@ -152,6 +156,8 @@ export function campaignInput(campaign: AdminCampaign): CampaignInput {
     endDate: campaign.endDate,
     passingScore: campaign.passingScore,
     rewardTitle: campaign.rewardTitle,
+    rewardCoins: campaign.rewardCoins,
+    coinsPerPoint: campaign.coinsPerPoint,
     imageQuestionsPerQuiz: campaign.imageQuestionsPerQuiz,
     isEnabled: campaign.isEnabled,
   }
@@ -226,7 +232,7 @@ export function refusalMessage(err: unknown): string | null {
 
 // --- uploaded pictures --------------------------------------------------------------------------------------
 
-export type ImageKind = 'question' | 'cover'
+export type ImageKind = 'question' | 'cover' | 'product'
 
 export interface UploadedImage {
   id: number
@@ -580,4 +586,99 @@ export function categoryInput(category: AdminCategory): CategoryInput {
     isActive: category.isActive,
     isPreview: category.isPreview,
   }
+}
+
+// --- reward shop (products & orders) ------------------------------------------------------------------------
+
+export interface AdminShopProduct {
+  id: number
+  name: string
+  description: string
+  category: string
+  priceCoins: number
+  stockQuantity: number | null
+  imageUrl: string | null
+  requiresSize: boolean
+  availableSizes: string[]
+  isActive: boolean
+  displayOrder: number
+  totalOrders: number
+  pendingOrders: number
+  createdAtUtc: string
+  updatedAtUtc: string
+}
+
+export interface AdminShopProductInput {
+  name: string
+  description: string
+  category: string
+  priceCoins: number
+  stockQuantity: number | null
+  imageUrl: string | null
+  requiresSize: boolean
+  availableSizes: string
+  isActive: boolean
+  displayOrder: number
+}
+
+export interface AdminShopOrder {
+  id: number
+  orderCode: string
+  participantId: number
+  participantName: string
+  participantContact: string
+  productId: number
+  productName: string
+  quantity: number
+  unitPriceCoins: number
+  totalCoins: number
+  selectedSize: string | null
+  note: string | null
+  status: 'pending' | 'fulfilled' | 'cancelled'
+  createdAtUtc: string
+  resolvedAtUtc: string | null
+  resolvedByAdmin: string | null
+}
+
+export function shopProductErrors(err: unknown): Record<string, string[]> | null {
+  if (!isAxiosError(err) || err.response?.status !== 400) return null
+  const data = err.response.data as { errors?: Record<string, string[]> } | undefined
+  return data?.errors ?? null
+}
+
+export async function getAdminShopProducts(signal?: AbortSignal): Promise<AdminShopProduct[]> {
+  const { data } = await api.get<AdminShopProduct[]>('/api/admin/shop/products', { signal })
+  return data
+}
+
+export async function createAdminShopProduct(input: AdminShopProductInput): Promise<AdminShopProduct> {
+  const { data } = await api.post<AdminShopProduct>('/api/admin/shop/products', input, { headers: ADMIN_HEADERS })
+  return data
+}
+
+export async function updateAdminShopProduct(id: number, input: AdminShopProductInput): Promise<AdminShopProduct> {
+  const { data } = await api.put<AdminShopProduct>(`/api/admin/shop/products/${id}`, input, { headers: ADMIN_HEADERS })
+  return data
+}
+
+export async function deleteAdminShopProduct(id: number): Promise<void> {
+  await api.delete(`/api/admin/shop/products/${id}`, { headers: ADMIN_HEADERS })
+}
+
+export async function getAdminShopOrders(status?: string, q?: string, signal?: AbortSignal): Promise<AdminShopOrder[]> {
+  const { data } = await api.get<AdminShopOrder[]>('/api/admin/shop/orders', {
+    params: { status: status || undefined, q: q || undefined },
+    signal,
+  })
+  return data
+}
+
+export async function fulfillAdminShopOrder(id: number): Promise<AdminShopOrder> {
+  const { data } = await api.post<AdminShopOrder>(`/api/admin/shop/orders/${id}/fulfill`, null, { headers: ADMIN_HEADERS })
+  return data
+}
+
+export async function cancelAdminShopOrder(id: number): Promise<AdminShopOrder> {
+  const { data } = await api.post<AdminShopOrder>(`/api/admin/shop/orders/${id}/cancel`, null, { headers: ADMIN_HEADERS })
+  return data
 }

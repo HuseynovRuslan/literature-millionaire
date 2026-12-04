@@ -24,4 +24,12 @@ public class BooksController : ControllerBase
     {
         return Ok(await _books.GetAllAsync(ct));
     }
+
+    /// <summary>Active books with covers and descriptions for the reader shelf.</summary>
+    [HttpGet("active")]
+    [ProducesResponseType(typeof(IReadOnlyList<BookCatalogItemDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<BookCatalogItemDto>>> GetActiveCatalog(CancellationToken ct)
+    {
+        return Ok(await _books.GetActiveCatalogAsync(ct));
+    }
 }

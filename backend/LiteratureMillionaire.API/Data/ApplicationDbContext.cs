@@ -19,6 +19,10 @@ public class ApplicationDbContext : DbContext
     public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
     public DbSet<AdminLoginLink> AdminLoginLinks => Set<AdminLoginLink>();
     public DbSet<UploadedImage> UploadedImages => Set<UploadedImage>();
+    public DbSet<PlayerSession> PlayerSessions => Set<PlayerSession>();
+    public DbSet<CoinTransaction> CoinTransactions => Set<CoinTransaction>();
+    public DbSet<ShopProduct> ShopProducts => Set<ShopProduct>();
+    public DbSet<ShopOrder> ShopOrders => Set<ShopOrder>();
 
     // Schema-level ceiling for AttemptNumber, baked into the InitialPostgreSql migration's CHECK
     // constraint. Deliberately NOT QuizRules.MaxAttemptsPerCampaign: the product rule can be
@@ -135,6 +139,8 @@ public class ApplicationDbContext : DbContext
                 t.HasCheckConstraint("CK_MonthlyCampaigns_DateRange", "\"EndDate\" >= \"StartDate\"");
                 t.HasCheckConstraint("CK_MonthlyCampaigns_PassingScore", "\"PassingScore\" BETWEEN 1 AND 10");
                 t.HasCheckConstraint("CK_MonthlyCampaigns_ImageQuestionsPerQuiz", "\"ImageQuestionsPerQuiz\" BETWEEN 0 AND 10");
+                t.HasCheckConstraint("CK_MonthlyCampaigns_RewardCoins", "\"RewardCoins\" >= 0");
+                t.HasCheckConstraint("CK_MonthlyCampaigns_CoinsPerPoint", "\"CoinsPerPoint\" >= 0");
             });
             entity.HasKey(c => c.Id);
 
@@ -145,6 +151,8 @@ public class ApplicationDbContext : DbContext
             entity.Property(c => c.IsEnabled).IsRequired().HasDefaultValue(true);
 
             entity.Property(c => c.ImageQuestionsPerQuiz).IsRequired();
+            entity.Property(c => c.RewardCoins).IsRequired().HasDefaultValue(MonthlyCampaign.DefaultRewardCoins);
+            entity.Property(c => c.CoinsPerPoint).IsRequired().HasDefaultValue(MonthlyCampaign.DefaultCoinsPerPoint);
 
             // A book that has campaigns must not be silently deleted with them. Optional: only "Ayın Kitabı"
             // campaigns need a book, which CampaignService enforces.
@@ -200,7 +208,7 @@ public class ApplicationDbContext : DbContext
         {
             entity.ToTable("UploadedImages", t =>
             {
-                t.HasCheckConstraint("CK_UploadedImages_Kind", "\"Kind\" IN ('question', 'cover')");
+                t.HasCheckConstraint("CK_UploadedImages_Kind", "\"Kind\" IN ('question', 'cover', 'product')");
             });
             entity.HasKey(i => i.Id);
             entity.Property(i => i.Kind).IsRequired().HasMaxLength(16).IsUnicode(false);
@@ -222,6 +230,7 @@ public class ApplicationDbContext : DbContext
                 // would have nothing to count by, and never both, so one person is never two participants at once.
                 t.HasCheckConstraint("CK_Participants_Identity",
                     "(\"NormalizedPhoneNumber\" IS NOT NULL AND \"Email\" IS NULL) OR (\"NormalizedPhoneNumber\" IS NULL AND \"Email\" IS NOT NULL)");
+                t.HasCheckConstraint("CK_Participants_CoinBalance", "\"CoinBalance\" >= 0");
             });
             entity.HasKey(p => p.Id);
 
@@ -231,6 +240,7 @@ public class ApplicationDbContext : DbContext
             entity.Property(p => p.CreatedAtUtc)
                 .IsRequired()
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            entity.Property(p => p.CoinBalance).IsRequired().HasDefaultValue(0);
 
             // Both unique; NULLs do not collide, in PostgreSQL or SQLite, so phone and email players share the table.
             entity.HasIndex(p => p.NormalizedPhoneNumber).IsUnique();
@@ -249,6 +259,7 @@ public class ApplicationDbContext : DbContext
             entity.Property(a => a.TotalQuestions).IsRequired();
             entity.Property(a => a.PassingScore).IsRequired();
             entity.Property(a => a.MaxPoints).IsRequired();
+            entity.Property(a => a.CoinsAwarded).IsRequired().HasDefaultValue(0);
             entity.Property(a => a.StartedAtUtc)
                 .IsRequired()
                 .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
@@ -268,6 +279,119 @@ public class ApplicationDbContext : DbContext
             // The unique index prevents concurrent starts from claiming the same attempt number.
             entity.HasIndex(a => new { a.ParticipantId, a.CampaignId, a.AttemptNumber }).IsUnique();
             entity.HasIndex(a => new { a.CampaignId, a.ParticipantId });
+        });
+
+        modelBuilder.Entity<PlayerSession>(entity =>
+        {
+            entity.ToTable("PlayerSessions");
+            entity.HasKey(s => s.Id);
+            entity.Property(s => s.TokenHash).IsRequired().HasMaxLength(64).IsUnicode(false);
+            entity.Property(s => s.CreatedAtUtc).IsRequired()
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            entity.Property(s => s.ExpiresAtUtc).IsRequired()
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            entity.Property(s => s.RevokedAtUtc)
+                .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+
+            entity.HasOne(s => s.Participant)
+                .WithMany(p => p.Sessions)
+                .HasForeignKey(s => s.ParticipantId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasIndex(s => s.TokenHash).IsUnique();
+            entity.HasIndex(s => new { s.ParticipantId, s.ExpiresAtUtc });
+        });
+
+        modelBuilder.Entity<CoinTransaction>(entity =>
+        {
+            entity.ToTable("CoinTransactions", t =>
+            {
+                t.HasCheckConstraint("CK_CoinTransactions_Kind",
+                    "\"Kind\" IN ('quiz_reward', 'shop_purchase', 'order_refund', 'admin_adjustment')");
+                t.HasCheckConstraint("CK_CoinTransactions_BalanceAfter", "\"BalanceAfter\" >= 0");
+            });
+            entity.HasKey(t => t.Id);
+
+            entity.Property(t => t.Amount).IsRequired();
+            entity.Property(t => t.BalanceAfter).IsRequired();
+            entity.Property(t => t.Kind).IsRequired().HasMaxLength(32).IsUnicode(false);
+            entity.Property(t => t.ReferenceType).HasMaxLength(32).IsUnicode(false);
+            entity.Property(t => t.Description).IsRequired().HasMaxLength(300);
+            entity.Property(t => t.CreatedAtUtc).IsRequired()
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+            entity.HasOne(t => t.Participant)
+                .WithMany(p => p.CoinTransactions)
+                .HasForeignKey(t => t.ParticipantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(t => new { t.ParticipantId, t.CreatedAtUtc });
+            entity.HasIndex(t => new { t.Kind, t.ReferenceType, t.ReferenceId });
+        });
+
+        modelBuilder.Entity<ShopProduct>(entity =>
+        {
+            entity.ToTable("ShopProducts", t =>
+            {
+                t.HasCheckConstraint("CK_ShopProducts_PriceCoins", "\"PriceCoins\" > 0");
+                t.HasCheckConstraint("CK_ShopProducts_StockQuantity", "\"StockQuantity\" IS NULL OR \"StockQuantity\" >= 0");
+            });
+            entity.HasKey(p => p.Id);
+
+            entity.Property(p => p.Name).IsRequired().HasMaxLength(ShopProduct.NameMaxLength);
+            entity.Property(p => p.Description).IsRequired().HasMaxLength(ShopProduct.DescriptionMaxLength);
+            entity.Property(p => p.Category).IsRequired().HasMaxLength(ShopProduct.CategoryMaxLength);
+            entity.Property(p => p.PriceCoins).IsRequired();
+            entity.Property(p => p.ImageUrl).HasMaxLength(ShopProduct.ImageUrlMaxLength);
+            entity.Property(p => p.RequiresSize).IsRequired().HasDefaultValue(false);
+            entity.Property(p => p.AvailableSizes).HasMaxLength(ShopProduct.AvailableSizesMaxLength);
+            entity.Property(p => p.IsActive).IsRequired().HasDefaultValue(true);
+            entity.Property(p => p.DisplayOrder).IsRequired().HasDefaultValue(0);
+            entity.Property(p => p.CreatedAtUtc).IsRequired()
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            entity.Property(p => p.UpdatedAtUtc).IsRequired()
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+            entity.HasIndex(p => new { p.IsActive, p.DisplayOrder });
+        });
+
+        modelBuilder.Entity<ShopOrder>(entity =>
+        {
+            entity.ToTable("ShopOrders", t =>
+            {
+                t.HasCheckConstraint("CK_ShopOrders_Quantity", $"\"Quantity\" BETWEEN 1 AND {ShopOrder.MaxQuantityPerOrder}");
+                t.HasCheckConstraint("CK_ShopOrders_TotalCoins", "\"TotalCoins\" > 0");
+                t.HasCheckConstraint("CK_ShopOrders_Status", "\"Status\" IN ('pending', 'fulfilled', 'cancelled')");
+            });
+            entity.HasKey(o => o.Id);
+
+            entity.Property(o => o.OrderCode).IsRequired().HasMaxLength(ShopOrder.OrderCodeMaxLength).IsUnicode(false);
+            entity.Property(o => o.ProductNameSnapshot).IsRequired().HasMaxLength(ShopProduct.NameMaxLength);
+            entity.Property(o => o.Quantity).IsRequired();
+            entity.Property(o => o.UnitPriceCoins).IsRequired();
+            entity.Property(o => o.TotalCoins).IsRequired();
+            entity.Property(o => o.SelectedSize).HasMaxLength(ShopOrder.SelectedSizeMaxLength);
+            entity.Property(o => o.Note).HasMaxLength(ShopOrder.NoteMaxLength);
+            entity.Property(o => o.Status).IsRequired().HasMaxLength(20).IsUnicode(false);
+            entity.Property(o => o.CreatedAtUtc).IsRequired()
+                .HasConversion(v => v, v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+            entity.Property(o => o.ResolvedAtUtc)
+                .HasConversion(v => v, v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
+            entity.Property(o => o.ResolvedByAdmin).HasMaxLength(120);
+
+            entity.HasOne(o => o.Participant)
+                .WithMany(p => p.ShopOrders)
+                .HasForeignKey(o => o.ParticipantId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(o => o.Product)
+                .WithMany(p => p.Orders)
+                .HasForeignKey(o => o.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasIndex(o => o.OrderCode).IsUnique();
+            entity.HasIndex(o => new { o.ParticipantId, o.CreatedAtUtc });
+            entity.HasIndex(o => new { o.Status, o.CreatedAtUtc });
         });
     }
 }

@@ -106,18 +106,40 @@ function SignInStage() {
 }
 
 /** Who is signed in, and the way out for whoever is not them: one phone is often passed around a room. */
-function SignedInChip({ identity, onSignOut }: { identity: SignedIn; onSignOut: () => void }) {
+function SignedInChip({
+  identity,
+  coinBalance,
+  onOpenShop,
+  onSignOut,
+}: {
+  identity: SignedIn
+  coinBalance: number | null
+  onOpenShop: () => void
+  onSignOut: () => void
+}) {
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1.5 pr-1 ring-1 ring-white/10" data-testid="home-signed-in">
-      <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ok/15 text-ok ring-1 ring-ok/40">
-        <CheckIcon className="size-3.5" />
-      </span>
-      <span lang="az" className="max-w-[16rem] truncate text-[clamp(0.85rem,0.95vw,0.95rem)] font-bold text-fg max-sm:hidden" data-testid="home-signed-in-name">
-        {identity.fullName}
-      </span>
-      <button type="button" onClick={onSignOut} className="tap shrink-0 rounded-full px-3 py-1.5 text-[clamp(0.82rem,0.9vw,0.9rem)] font-bold text-fg-2 underline decoration-white/30 underline-offset-4 hover:text-fg" data-testid="home-sign-out">
-        Çıxış
+    <div className="flex min-w-0 items-center gap-2">
+      <button
+        type="button"
+        onClick={onOpenShop}
+        data-testid="home-open-shop"
+        className="tap inline-flex items-center gap-2 rounded-full bg-sun/15 px-3.5 py-1.5 text-[clamp(0.82rem,0.92vw,0.92rem)] font-extrabold text-sun ring-1 ring-sun/40 transition hover:bg-sun/25"
+      >
+        <span aria-hidden="true">✦</span>
+        <span className="tabular-nums">{coinBalance !== null ? `${coinBalance} koin` : 'Mağaza'}</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-fg max-sm:hidden">· Mağaza</span>
       </button>
+      <div className="flex min-w-0 items-center gap-2 rounded-full bg-white/[0.06] py-1 pl-1.5 pr-1 ring-1 ring-white/10" data-testid="home-signed-in">
+        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-ok/15 text-ok ring-1 ring-ok/40">
+          <CheckIcon className="size-3.5" />
+        </span>
+        <span lang="az" className="max-w-[16rem] truncate text-[clamp(0.85rem,0.95vw,0.95rem)] font-bold text-fg max-sm:hidden" data-testid="home-signed-in-name">
+          {identity.fullName}
+        </span>
+        <button type="button" onClick={onSignOut} className="tap shrink-0 rounded-full px-3 py-1.5 text-[clamp(0.82rem,0.9vw,0.9rem)] font-bold text-fg-2 underline decoration-white/30 underline-offset-4 hover:text-fg" data-testid="home-sign-out">
+          Çıxış
+        </button>
+      </div>
     </div>
   )
 }
@@ -148,8 +170,15 @@ function HowItWorks() {
 export default function HomePage() {
   const navigate = useNavigate()
   const { state, reset } = useGame()
-  const { signedIn, signOut } = useSignIn()
-  const headerEnd = signedIn ? <SignedInChip identity={signedIn} onSignOut={() => void signOut()} /> : undefined
+  const { signedIn, signOut, coinBalance } = useSignIn()
+  const headerEnd = signedIn ? (
+    <SignedInChip
+      identity={signedIn}
+      coinBalance={coinBalance}
+      onOpenShop={() => navigate('/shop')}
+      onSignOut={() => void signOut()}
+    />
+  ) : undefined
   // A valid, unanswered question restored from sessionStorage, with its category: offer to
   // continue rather than showing the category grid, so a stray tap can never start a second session.
   const activeGame =

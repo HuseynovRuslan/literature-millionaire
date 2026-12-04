@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using LiteratureMillionaire.API.Data;
+using LiteratureMillionaire.API.Hubs;
 using LiteratureMillionaire.API.Seed;
 using LiteratureMillionaire.API.Services;
 using Microsoft.EntityFrameworkCore;
@@ -35,7 +36,14 @@ builder.Services.AddScoped<IQuestionService, QuestionService>();
 
 // Game sessions live in memory only (MVP). See GameService for the expiry policy.
 builder.Services.AddMemoryCache();
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IGameTimerRegistry, GameTimerRegistry>();
+builder.Services.AddSingleton<IGameTimerNotifier, GameTimerNotifier>();
+builder.Services.AddHostedService<GameTimerBroadcaster>();
 builder.Services.AddScoped<IGameService, GameService>();
+builder.Services.AddScoped<IPlayerSessionService, PlayerSessionService>();
+builder.Services.AddScoped<IWalletService, WalletService>();
+builder.Services.AddScoped<IShopService, ShopService>();
 
 builder.Services.AddScoped<ICampaignService, CampaignService>();
 builder.Services.AddScoped<ILeaderboardService, LeaderboardService>();
@@ -90,6 +98,7 @@ builder.Services.AddScoped<IAdminBookService, AdminBookService>();
 builder.Services.AddScoped<IAdminQuestionService, AdminQuestionService>();
 builder.Services.AddScoped<IAdminQuestionImportService, AdminQuestionImportService>();
 builder.Services.AddScoped<IAdminCategoryService, AdminCategoryService>();
+builder.Services.AddScoped<IAdminShopService, AdminShopService>();
 // Where uploaded pictures are written (Uploads__Root; the "uploads" volume in production).
 builder.Services.AddSingleton<UploadStorage>();
 builder.Services.AddScoped<IImageUploadService, ImageUploadService>();
@@ -148,7 +157,8 @@ builder.Services.AddCors(options =>
     options.AddPolicy(FrontendCorsPolicy, policy =>
         policy.WithOrigins(allowedOrigins)
               .AllowAnyHeader()
-              .AllowAnyMethod());
+              .AllowAnyMethod()
+              .AllowCredentials());
 });
 
 var app = builder.Build();
@@ -232,6 +242,7 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<GameTimerHub>(GameTimerHub.RoutePath);
 
 // Liveness/readiness probe for the container orchestrator: DB reachability only, nothing else.
 // No exception, connection string, host or credential ever reaches the response - only a

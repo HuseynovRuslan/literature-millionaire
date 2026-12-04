@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage'
 import RegisterPage from './pages/RegisterPage'
 import GamePage from './pages/GamePage'
 import LeaderboardPage from './pages/LeaderboardPage'
+import ShopPage from './pages/ShopPage'
 import QrLoginHelpPage from './pages/QrLoginHelpPage'
 import AdminQuestionsEditorPage from './pages/admin/AdminQuestionsEditorPage'
 import AdminApp from './pages/admin/AdminApp'
@@ -17,6 +18,7 @@ import AdminImagesPage from './pages/admin/AdminImagesPage'
 import AdminCategoriesPage from './pages/admin/AdminCategoriesPage'
 import AdminImportPage from './pages/admin/AdminImportPage'
 import AdminResultsPage from './pages/admin/AdminResultsPage'
+import AdminShopPage from './pages/admin/AdminShopPage'
 import AdminLinkPage from './pages/admin/AdminLinkPage'
 
 export default function App() {
@@ -31,6 +33,7 @@ export default function App() {
           <Route path="register/:campaignId" element={<RegisterPage />} />
           <Route path="game" element={<GamePage />} />
           <Route path="leaderboard/:campaignId" element={<LeaderboardPage />} />
+          <Route path="shop" element={<ShopPage />} />
           {/* Where an ordinary phone camera lands when it scans the kiosk's QRLog sign-in QR. */}
           <Route path="qr/:code" element={<QrLoginHelpPage />} />
 
@@ -50,6 +53,7 @@ export default function App() {
             <Route path="questions-editor" element={<AdminQuestionsEditorPage />} />
             <Route path="import" element={<AdminImportPage />} />
             <Route path="categories" element={<AdminCategoriesPage />} />
+            <Route path="shop" element={<AdminShopPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/" replace />} />

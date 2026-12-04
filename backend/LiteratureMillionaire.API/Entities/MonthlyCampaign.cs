@@ -9,6 +9,11 @@ namespace LiteratureMillionaire.API.Entities;
 /// </summary>
 public class MonthlyCampaign
 {
+    public const int DefaultRewardCoins = 50;
+    public const int DefaultCoinsPerPoint = 2;
+    public const int MaxRewardCoins = 10_000;
+    public const int MaxCoinsPerPoint = 100;
+
     public int Id { get; set; }
 
     public int QuizModeId { get; set; }
@@ -32,4 +37,10 @@ public class MonthlyCampaign
     /// when the pool has fewer illustrations and more only when text questions cannot fill a difficulty quota.
     /// </summary>
     public int ImageQuestionsPerQuiz { get; set; } = QuizRules.DefaultImageQuestionsPerQuiz;
+
+    /// <summary>Base coins awarded when the participant meets <see cref="PassingScore"/>.</summary>
+    public int RewardCoins { get; set; } = DefaultRewardCoins;
+
+    /// <summary>Additional coins awarded per point earned when the participant passes.</summary>
+    public int CoinsPerPoint { get; set; } = DefaultCoinsPerPoint;
 }

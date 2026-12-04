@@ -17,4 +17,7 @@ public record QuizResultDto(
     QuizModeRefDto QuizMode,
     // Every question of the session with its correct answer and the player's own. Nothing during the
     // quiz carries this; it exists only here, on the finished result.
-    IReadOnlyList<QuizAnswerReviewDto> Review);
+    IReadOnlyList<QuizAnswerReviewDto> Review,
+    // Coins earned on this attempt (0 when failed) and the participant's updated total coin balance.
+    int CoinsAwarded = 0,
+    int CoinBalance = 0);

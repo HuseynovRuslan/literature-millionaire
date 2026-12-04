@@ -1,4 +1,4 @@
-import { startTransition, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { startTransition, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { endQrLogin } from '../api/qrLogin'
 import { OpenBookMark, RewardMedal, TrophyIcon, VictoryStar } from '../components/home/GameShowArt'
@@ -7,6 +7,7 @@ import GameShowShell from '../components/home/GameShowShell'
 import RankMedal from '../components/home/RankMedal'
 import AnswerReview from '../components/game/AnswerReview'
 import { useGame } from '../game/GameContext'
+import { useSignIn } from '../game/SignInContext'
 import { useLeaderboard, type LeaderboardLoad } from '../hooks/useLeaderboard'
 import type { QuizAnswerReview } from '../types/game'
 import { useCountUp } from '../hooks/useCountUp'
@@ -157,11 +158,18 @@ function SidePanel({ load, retry, review }: { load: LeaderboardLoad; retry: () =
 export default function GameResult() {
   const navigate = useNavigate()
   const { state, reset, error } = useGame()
+  const { setCoinBalance } = useSignIn()
   const r = state.result
   const campaignId = r && Number.isSafeInteger(r.campaignId) && r.campaignId > 0 ? r.campaignId : null
   const { load, retry } = useLeaderboard(campaignId, 5)
   const navigationLocked = useRef(false)
   const [navigating, setNavigating] = useState(false)
+
+  useEffect(() => {
+    if (typeof r?.coinBalance === 'number') {
+      setCoinBalance(r.coinBalance)
+    }
+  }, [r?.coinBalance, setCoinBalance])
 
   function go(path: string, clearGame: boolean) {
     if (navigationLocked.current) return
@@ -231,6 +239,32 @@ export default function GameResult() {
                   ? 'Lider cədvəlində mövqe hazırda hesablanmadı'
                   : `Lider cədvəlində yeriniz: ${formatRank(r.leaderboardPosition)} yer`}
               </p>
+
+              {passed && (r.coinsAwarded ?? 0) > 0 && (
+                <div
+                  data-testid="coins-awarded"
+                  className="pop mt-4 flex w-full max-w-[36rem] items-center justify-between gap-4 rounded-2xl bg-[linear-gradient(135deg,rgba(255,201,61,0.24),rgba(61,220,151,0.14))] px-5 py-3.5 text-left ring-1 ring-sun/50 [animation-delay:260ms]"
+                >
+                  <div>
+                    <p className="text-[clamp(0.72rem,0.85vw,0.8rem)] font-bold uppercase tracking-[0.14em] text-sun">Koin mükafatı</p>
+                    <p className="font-display text-[clamp(1.25rem,1.8vw,1.7rem)] font-extrabold leading-tight text-fg">
+                      +{r.coinsAwarded} koin qazandınız!
+                    </p>
+                    <p className="mt-0.5 text-xs font-semibold text-fg-2">
+                      Ümumi balansınız: <strong className="tabular-nums text-sun">{r.coinBalance ?? r.coinsAwarded} koin</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => go('/shop', false)}
+                    disabled={navigating}
+                    data-testid="result-open-shop"
+                    className="btn btn-primary min-h-11 shrink-0 px-4 text-sm"
+                  >
+                    Mağazaya keç
+                  </button>
+                </div>
+              )}
 
               {passed && r.rewardTitle && (
                 <div data-testid="reward" className="pop glow-pulse mt-4 flex w-full max-w-[36rem] items-center gap-4 rounded-2xl bg-[linear-gradient(135deg,rgba(255,201,61,0.18),rgba(123,97,255,0.14))] px-4 py-3 text-left ring-1 ring-sun/40 [animation-delay:320ms]">

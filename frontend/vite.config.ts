@@ -9,8 +9,13 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      // Forward /api/* to the ASP.NET Core backend during development.
+      // Forward /api/* (including SignalR WebSockets at /api/hubs/game) to the ASP.NET Core backend during development.
       '/api': {
+        target: 'http://localhost:5169',
+        changeOrigin: true,
+        ws: true,
+      },
+      '/uploads': {
         target: 'http://localhost:5169',
         changeOrigin: true,
       },

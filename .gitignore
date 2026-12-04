@@ -41,3 +41,6 @@ docs/edebiyyat-import/images/
 # Source material for the question banks: kept locally, never committed (large binaries,
 # and the banks themselves are generated from it at implementation time).
 docs/import/
+
+# Mobile app lives in its own separate Git repository and must never be committed here.
+mobile/

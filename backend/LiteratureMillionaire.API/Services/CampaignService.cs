@@ -28,6 +28,8 @@ public class CampaignService : ICampaignService
         DateOnly EndDate,
         int PassingScore,
         string RewardTitle,
+        int RewardCoins,
+        int CoinsPerPoint,
         int ImageQuestionsPerQuiz,
         bool IsEnabled,
         int QuizModeId,
@@ -55,7 +57,10 @@ public class CampaignService : ICampaignService
             row.PassingScore,
             row.RewardTitle,
             QuizRules.QuestionsPerQuiz,
-            ToBook(row));
+            ToBook(row),
+            row.RewardCoins,
+            row.CoinsPerPoint,
+            row.RewardCoins + (QuizRules.MaxPoints * row.CoinsPerPoint));
     }
 
     public async Task<IReadOnlyList<CampaignSummaryDto>> GetAvailableAsync(CancellationToken ct = default)
@@ -130,6 +135,8 @@ public class CampaignService : ICampaignService
             c.EndDate,
             c.PassingScore,
             c.RewardTitle,
+            c.RewardCoins,
+            c.CoinsPerPoint,
             c.ImageQuestionsPerQuiz,
             c.IsEnabled,
             c.QuizModeId,
@@ -208,7 +215,10 @@ public class CampaignService : ICampaignService
         row.ImageQuestionsPerQuiz,
         new QuizModeDto(row.QuizModeId, row.QuizModeSlug, row.QuizModeTitle, row.QuizModeDescription, row.QuizModeIconKey,
             row.QuizModeDisplayOrder, row.QuizModeIsPreview),
-        ToBook(row));
+        ToBook(row),
+        row.RewardCoins,
+        row.CoinsPerPoint,
+        row.RewardCoins + (QuizRules.MaxPoints * row.CoinsPerPoint));
 
     private static CampaignBookDto? ToBook(CampaignRow row) =>
         row.BookId is int bookId
@@ -219,6 +229,8 @@ public class CampaignService : ICampaignService
         row.CampaignId,
         row.PassingScore,
         row.RewardTitle,
+        row.RewardCoins,
+        row.CoinsPerPoint,
         row.ImageQuestionsPerQuiz,
         row.QuizModeId,
         row.QuizModeSlug,

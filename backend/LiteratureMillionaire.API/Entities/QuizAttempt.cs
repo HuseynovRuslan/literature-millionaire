@@ -24,6 +24,9 @@ public class QuizAttempt
     public int? PointsEarned { get; set; }
     public bool? Passed { get; set; }
 
+    /// <summary>Coins credited to the participant when this attempt passed (0 when failed or incomplete).</summary>
+    public int CoinsAwarded { get; set; }
+
     // Rules in force when the attempt started, so history stays interpretable if rules change.
     public int TotalQuestions { get; set; }
     public int PassingScore { get; set; }
