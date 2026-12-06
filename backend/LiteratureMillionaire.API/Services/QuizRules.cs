@@ -8,8 +8,11 @@ public static class QuizRules
     /// <summary>Questions per quiz session. PassingScore on a campaign is measured against this.</summary>
     public const int QuestionsPerQuiz = 10;
 
-    /// <summary>Server-enforced time a player has for each question. The client countdown only mirrors it.</summary>
-    public const int SecondsPerQuestion = 10;
+    /// <summary>Server-enforced total time (1 minute) a player has for the entire quiz session.</summary>
+    public const int QuizDurationSeconds = 60;
+
+    /// <summary>Legacy alias kept for wire compatibility with existing clients; equals <see cref="QuizDurationSeconds"/>.</summary>
+    public const int SecondsPerQuestion = QuizDurationSeconds;
 
     /// <summary>
     /// How many quizzes one phone number may start per campaign: one. A start consumes the attempt

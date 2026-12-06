@@ -22,7 +22,7 @@ export interface GameQuestionExpired {
 export type TimerSyncMode = 'connecting' | 'live' | 'reconnecting' | 'fallback'
 
 interface AnchoredTick {
-  questionId: number
+  sessionId: string
   remainingMs: number
   receivedAtPerfMs: number
 }
@@ -57,12 +57,12 @@ export function useGameTimerHub({
   const onExpiredRef = useRef(onServerExpired)
   onExpiredRef.current = onServerExpired
 
-  // Reset anchored tick whenever the displayed question changes.
+  // Keep anchored tick across questions: the 60-second clock is shared across the entire quiz session.
   useEffect(() => {
-    if (anchorRef.current && anchorRef.current.questionId !== questionId) {
+    if (anchorRef.current && anchorRef.current.sessionId !== sessionId) {
       anchorRef.current = null
     }
-  }, [questionId])
+  }, [sessionId])
 
   // Smooth local interpolation timer (100ms) while playing.
   useEffect(() => {
@@ -91,7 +91,7 @@ export function useGameTimerHub({
     connection.on('TimerSync', (tick: GameTimerTick) => {
       if (disposed || tick.sessionId !== sessionId) return
       anchorRef.current = {
-        questionId: tick.questionId,
+        sessionId: tick.sessionId,
         remainingMs: Math.max(0, tick.remainingMs),
         receivedAtPerfMs: performance.now(),
       }
@@ -102,7 +102,7 @@ export function useGameTimerHub({
     connection.on('QuestionExpired', (evt: GameQuestionExpired) => {
       if (disposed || evt.sessionId !== sessionId) return
       anchorRef.current = {
-        questionId: evt.questionId,
+        sessionId: evt.sessionId,
         remainingMs: 0,
         receivedAtPerfMs: performance.now(),
       }
@@ -159,7 +159,7 @@ export function useGameTimerHub({
 
   const anchor = anchorRef.current
   let remainingMs: number
-  if (anchor && questionId !== null && anchor.questionId === questionId) {
+  if (anchor && sessionId !== null && anchor.sessionId === sessionId) {
     const elapsed = Math.max(0, tickNow - anchor.receivedAtPerfMs)
     remainingMs = Math.max(0, anchor.remainingMs - elapsed)
   } else if (fallbackExpiresAtUtc) {
@@ -168,5 +168,6 @@ export function useGameTimerHub({
     remainingMs = Infinity
   }
 
+  void questionId
   return { remainingMs, syncMode }
 }

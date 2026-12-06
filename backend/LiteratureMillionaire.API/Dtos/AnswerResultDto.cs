@@ -8,12 +8,13 @@ namespace LiteratureMillionaire.API.Dtos;
 public record AnswerResultDto(
     // 1-based number of the question that was just closed.
     int QuestionNumber,
-    // True when the question was closed by the deadline (timeout call, or an answer that arrived late).
+    // True when the shared quiz deadline expired (timeout call, or an answer that arrived late); ends the quiz.
     bool TimedOut,
     bool IsGameOver,
     // Set only when another question follows.
     int? NextQuestionNumber,
     GameQuestionDto? NextQuestion,
+    // Same shared quiz UTC deadline (never reset between questions).
     DateTime? NextQuestionExpiresAtUtc,
     // The same deadline as a duration from the moment this response was written; see StartGameResponseDto.
     int? NextQuestionRemainingMs,

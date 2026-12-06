@@ -5,8 +5,9 @@ public record StartGameResponseDto(
     int QuestionNumber,
     int TotalQuestions,
     int PassingScore,
+    // Total quiz time budget in seconds (60s for the entire quiz; field name preserved for wire compatibility).
     int SecondsPerQuestion,
-    // UTC deadline for the delivered question; the server judges lateness against it.
+    // Shared UTC deadline for the entire quiz; the server judges lateness against it.
     DateTime QuestionExpiresAtUtc,
     // The same deadline as a duration from the moment this response was written. This is what a client
     // should count down from: a duration survives the trip between two machines, an absolute time does

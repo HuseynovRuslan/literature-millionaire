@@ -147,7 +147,7 @@ public sealed class GameTimerBroadcaster : BackgroundService
         }
     }
 
-    internal static GameTimerTickDto? BuildTick(GameSession session, DateTime nowUtc)
+    public static GameTimerTickDto? BuildTick(GameSession session, DateTime nowUtc)
     {
         var idx = session.CurrentIndex;
         if (session.IsGameOver || idx < 0 || idx >= session.Questions.Count)
@@ -156,14 +156,14 @@ public sealed class GameTimerBroadcaster : BackgroundService
         }
 
         var question = session.Questions[idx];
-        var deadline = session.QuestionDeadlineUtc;
+        var deadline = session.QuizDeadlineUtc;
         var remainingMs = (int)Math.Max(0, (deadline - nowUtc).TotalMilliseconds);
 
         return new GameTimerTickDto(
             SessionId: session.SessionId,
             QuestionId: question.QuestionId,
             QuestionNumber: idx + 1,
-            TotalSeconds: QuizRules.SecondsPerQuestion,
+            TotalSeconds: QuizRules.QuizDurationSeconds,
             RemainingMs: remainingMs,
             ServerUtcNow: nowUtc,
             ExpiresAtUtc: deadline,

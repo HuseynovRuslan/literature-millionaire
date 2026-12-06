@@ -13,17 +13,16 @@ import { SessionInvalidError } from '../game/errors'
 import { ANSWER_OPTIONS, optionText, type AnswerOption, type AnswerResult } from '../types/game'
 
 // The short pause after an answer is locked in, before the next question. Nothing about correctness is shown
-// here - the round stays sealed until the result screen. Kept brief on purpose: the server starts the next
-// question's clock when it records the answer (GameService), so every millisecond here comes out of the
-// player's 10 seconds.
-const TRANSITION_MS = 1100
+// here - the round stays sealed until the result screen. Kept brief on purpose: the quiz uses a single
+// 60-second clock across all 10 questions, so transitions must stay snappy.
+const TRANSITION_MS = 450
 const TIMEOUT_RETRY_MS = 2000
 // Answer taps are ignored this long after a question appears, so a stray second tap from the
 // previous screen (e.g. a double tap on "NÖVBƏTİ İŞTİRAKÇI") cannot answer the first question.
 // Frontend-only: the server deadline and the countdown are unaffected.
 const QUESTION_INPUT_GUARD_MS = 400
 // Presentation only: the closed question starts its exit animation this long before the next one arrives.
-const LEAVE_ANIMATION_MS = 380
+const LEAVE_ANIMATION_MS = 220
 
 type Phase =
   | { kind: 'open' }
@@ -51,18 +50,18 @@ export default function GamePage() {
     sessionId: state.sessionId,
     questionId: q?.id ?? null,
     fallbackExpiresAtUtc: state.questionExpiresAtUtc,
-    onServerExpired: (expiredQuestionId) => {
-      if (state.status !== 'playing' || !q || q.id !== expiredQuestionId) return
-      if (phase.kind !== 'open' || timeoutSentFor.current === expiredQuestionId) return
-      timeoutSentFor.current = expiredQuestionId
+    onServerExpired: () => {
+      if (state.status !== 'playing' || !q) return
+      if (phase.kind !== 'open' || timeoutSentFor.current === q.id) return
+      timeoutSentFor.current = q.id
       void reportTimeout(0)
     },
   })
   const total = state.secondsPerQuestion
   // Cap at the API value: network latency can put the deadline a few ms beyond N seconds, which would round up to N+1.
   const remainingSec = Math.min(total, Math.ceil(remainingMs / 1000))
-  // Warning window scales with the question time: the last 5 s of 10 or 15, 10 s of 30.
-  const urgentSeconds = Math.max(5, Math.round(total / 3))
+  // Warning window scales with the quiz time: the last 15 s of a 60 s quiz.
+  const urgentSeconds = Math.min(15, Math.max(5, Math.round(total / 4)))
   const [imageFailed, setImageFailed] = useState(false)
   const [soundOn, setSoundOn] = useState(() => sound.isEnabled())
 
@@ -285,7 +284,7 @@ export default function GamePage() {
           {phase.kind === 'closed' && (
             <p className="pop inline-flex items-center gap-3 rounded-full bg-white px-6 py-2.5 font-display text-[1.1em] font-bold text-ink-900 shadow-[0_4px_0_rgba(123,97,255,0.5)] max-sm:gap-2 max-sm:px-4 max-sm:py-1.5 max-sm:text-[1.15em]">
               <span aria-hidden className="size-2.5 shrink-0 animate-pulse rounded-full bg-brand motion-reduce:animate-none" />
-              {phase.timedOut ? 'Vaxt bitdi. Növbəti sual…' : 'Cavab qeydə alındı. Növbəti sual…'}
+              {phase.timedOut ? 'Vaxt bitdi. Nəticələr hazırlanır…' : 'Cavab qeydə alındı. Növbəti sual…'}
             </p>
           )}
           {phase.kind === 'sending' && <p className="font-semibold text-fg-2">Göndərilir…</p>}
@@ -297,7 +296,7 @@ export default function GamePage() {
           )}
           {phase.kind === 'open' && !sendError && (
             <p className="font-medium text-fg-3">
-              Hər sual üçün {total} saniyə. Keçid üçün ən azı{' '}
+              {total === 60 ? 'Bütün yarış üçün 1 dəqiqə (60 saniyə).' : `Bütün yarış üçün ${total} saniyə.`} Keçid üçün ən azı{' '}
               <span className="font-extrabold tabular-nums text-sun">{state.passingScore}</span> / {state.totalQuestions} düzgün cavab
               lazımdır. Nəticə sonda açıqlanır.
             </p>

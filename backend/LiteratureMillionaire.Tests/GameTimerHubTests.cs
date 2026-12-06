@@ -77,7 +77,7 @@ public class GameTimerHubTests
                     Points = 1,
                 },
             ],
-            QuestionDeadlineUtc = now.AddMilliseconds(4321),
+            QuizDeadlineUtc = now.AddMilliseconds(4321),
             ExpiresAt = now.AddMinutes(30),
         };
 
@@ -85,6 +85,7 @@ public class GameTimerHubTests
         Assert.NotNull(liveTick);
         Assert.Equal(101, liveTick!.QuestionId);
         Assert.Equal(1, liveTick.QuestionNumber);
+        Assert.Equal(QuizRules.QuizDurationSeconds, liveTick.TotalSeconds);
         Assert.InRange(liveTick.RemainingMs, 4300, 4325);
         Assert.False(liveTick.IsExpired);
 

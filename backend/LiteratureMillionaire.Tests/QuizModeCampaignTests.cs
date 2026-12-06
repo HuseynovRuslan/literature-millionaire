@@ -156,7 +156,7 @@ public class QuizModeCampaignTests
 
         var first = list[0];
         Assert.Equal(
-            new[] { "campaignId", "startDate", "endDate", "passingScore", "rewardTitle", "questionCount", "imageQuestionsPerQuiz", "quizMode", "book" },
+            new[] { "campaignId", "startDate", "endDate", "passingScore", "rewardTitle", "questionCount", "imageQuestionsPerQuiz", "quizMode", "book", "rewardCoins", "coinsPerPoint", "maxRewardCoins" },
             first.EnumerateObject().Select(p => p.Name));
         Assert.Equal(
             new[] { "id", "slug", "title", "description", "iconKey", "displayOrder", "isPreview" },
@@ -207,7 +207,7 @@ public class QuizModeCampaignTests
         Assert.Equal(bilik, current.GetProperty("campaignId").GetInt32());
         // The pre-mode contract is unchanged.
         Assert.Equal(
-            new[] { "campaignId", "startDate", "endDate", "passingScore", "rewardTitle", "questionCount", "book" },
+            new[] { "campaignId", "startDate", "endDate", "passingScore", "rewardTitle", "questionCount", "book", "rewardCoins", "coinsPerPoint", "maxRewardCoins" },
             current.EnumerateObject().Select(p => p.Name));
         Assert.Equal(
             new[] { "id", "title", "author", "description", "coverImageUrl" },
@@ -407,10 +407,10 @@ public class QuizModeCampaignTests
         {
             var played = await PlayAsync(client, $"+99450600000{session}", campaign);
 
-            Assert.Equal(10, played.Start.GetProperty("secondsPerQuestion").GetInt32());
+            Assert.Equal(60, played.Start.GetProperty("secondsPerQuestion").GetInt32());
             Assert.Equal(10, played.Start.GetProperty("totalQuestions").GetInt32());
             var remaining = played.Start.GetProperty("questionExpiresAtUtc").GetDateTime().ToUniversalTime() - DateTime.UtcNow;
-            Assert.InRange(remaining.TotalSeconds, 0, 10.5);
+            Assert.InRange(remaining.TotalSeconds, 0, 60.5);
 
             Assert.Equal(10, played.Questions.Select(q => q.Id).Distinct().Count());
             Assert.Equal((3, 4, 3), (played.Questions.Count(q => q.Difficulty == "Easy"), played.Questions.Count(q => q.Difficulty == "Medium"), played.Questions.Count(q => q.Difficulty == "Hard")));

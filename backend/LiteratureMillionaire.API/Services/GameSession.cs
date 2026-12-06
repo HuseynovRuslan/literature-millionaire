@@ -68,8 +68,8 @@ public class GameSession
     /// <summary>0-based index of the question the player must answer next.</summary>
     public int CurrentIndex { get; set; }
 
-    /// <summary>UTC instant after which the current question can no longer be answered.</summary>
-    public DateTime QuestionDeadlineUtc { get; set; }
+    /// <summary>UTC instant after which the entire quiz session can no longer be answered.</summary>
+    public DateTime QuizDeadlineUtc { get; set; }
 
     public int CorrectAnswers { get; set; }
 

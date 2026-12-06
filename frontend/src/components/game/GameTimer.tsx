@@ -26,7 +26,7 @@ export default function GameTimer({
     <div className={`relative justify-self-end ${className}`}>
       <div
         role="timer"
-        aria-label={`Qalan vaxt ${seconds} saniyə`}
+        aria-label={`Ümumi qalan vaxt ${seconds} saniyə`}
         data-urgent={urgent ? 'true' : 'false'}
         data-testid="game-timer"
         className={`relative grid size-[clamp(5.2rem,min(7.5vw,12.5vh),8.5rem)] place-items-center rounded-full bg-ink-900 shadow-[0_6px_0_#070519,0_0_2.5rem_-0.5rem_var(--ring)] max-sm:size-[4rem] ${warning ? 'timer-urgent' : ''}`}

@@ -8,7 +8,7 @@ namespace LiteratureMillionaire.API.Services;
 
 /// <summary>
 /// Campaign quiz engine: 10 random questions from the campaign's quiz mode (and book, when it has one),
-/// options shuffled per session, QuizRules.SecondsPerQuestion seconds per question enforced server-side,
+/// options shuffled per session, QuizRules.QuizDurationSeconds seconds total for the whole quiz enforced server-side,
 /// answered in order, judged against the campaign's PassingScore at the end.
 /// </summary>
 public class GameService : IGameService
@@ -16,18 +16,11 @@ public class GameService : IGameService
     /// <summary>Idle time after which a session is dropped.</summary>
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromMinutes(30);
 
-    private static readonly TimeSpan QuestionTime = TimeSpan.FromSeconds(QuizRules.SecondsPerQuestion);
+    private static readonly TimeSpan QuizTime = TimeSpan.FromSeconds(QuizRules.QuizDurationSeconds);
 
     /// <summary>
-    /// How long the client is expected to hold a closed question on screen before the next one appears
-    /// (GamePage's TRANSITION_MS, plus room for the round trip). Added to the next question's deadline so
-    /// that beat is not taken out of the player's answering time. Keep this at or above the client value.
-    /// </summary>
-    private static readonly TimeSpan TransitionAllowance = TimeSpan.FromMilliseconds(1500);
-
-    /// <summary>
-    /// How long after the deadline an answer is still taken as given in time. The player's countdown
-    /// starts when the question reaches them and their answer still has to travel back, so a tap made
+    /// How long after the quiz deadline an answer is still taken as given in time. The player's countdown
+    /// starts when the quiz reaches them and their answer still has to travel back, so a tap made
     /// with half a second on the clock arrives here a round trip later - on a mobile network, after the
     /// deadline. Without this the server told players who had answered in time that their time had run
     /// out. The client locks its buttons at its own zero, so the window buys nobody thinking time; it
@@ -91,7 +84,7 @@ public class GameService : IGameService
             RewardCoins = campaign.RewardCoins,
             CoinsPerPoint = campaign.CoinsPerPoint,
             Questions = questions,
-            QuestionDeadlineUtc = DateTime.UtcNow.Add(QuestionTime),
+            QuizDeadlineUtc = DateTime.UtcNow.Add(QuizTime),
             ExpiresAt = DateTime.UtcNow.Add(SessionLifetime)
         };
         Store(session);
@@ -103,8 +96,8 @@ public class GameService : IGameService
             QuestionNumber: session.CurrentQuestionNumber,
             TotalQuestions: session.TotalQuestions,
             PassingScore: session.PassingScore,
-            SecondsPerQuestion: QuizRules.SecondsPerQuestion,
-            QuestionExpiresAtUtc: session.QuestionDeadlineUtc,
+            SecondsPerQuestion: QuizRules.QuizDurationSeconds,
+            QuestionExpiresAtUtc: session.QuizDeadlineUtc,
             QuestionRemainingMs: RemainingMs(session),
             Question: first,
             AttemptNumber: attempt.AttemptNumber,
@@ -124,7 +117,7 @@ public class GameService : IGameService
 
             // The server clock decides. A late answer is never evaluated, even if it would be right -
             // but late means later than the network can explain, not later than the deadline itself.
-            var late = DateTime.UtcNow > session.QuestionDeadlineUtc.Add(AnswerGrace);
+            var late = DateTime.UtcNow > session.QuizDeadlineUtc.Add(AnswerGrace);
             var isCorrect = !late && dto.SelectedOption[0] == session.Current.CorrectDisplayOption;
 
             return await CompleteCurrentAsync(session, dto.SelectedOption[0], isCorrect, timedOut: late, ct);
@@ -144,20 +137,20 @@ public class GameService : IGameService
         {
             EnsureCurrent(session, dto.QuestionId);
 
-            var remaining = session.QuestionDeadlineUtc - DateTime.UtcNow;
+            var remaining = session.QuizDeadlineUtc - DateTime.UtcNow;
             if (remaining > TimeSpan.Zero)
             {
                 throw GameException.Conflict("Question time remaining",
-                    $"Question #{session.CurrentQuestionNumber} can still be answered for {Math.Ceiling(remaining.TotalSeconds):0} s.",
+                    $"Quiz still has {Math.Ceiling(remaining.TotalSeconds):0} s remaining.",
                     new Dictionary<string, object?>
                     {
                         ["code"] = "QUESTION_TIME_REMAINING",
-                        ["questionExpiresAtUtc"] = session.QuestionDeadlineUtc,
+                        ["questionExpiresAtUtc"] = session.QuizDeadlineUtc,
                         ["remainingSeconds"] = Math.Ceiling(remaining.TotalSeconds)
                     });
             }
 
-            // Nothing was picked, so the review will show this question as unanswered.
+            // Global quiz timer expired: close this and all remaining questions as unanswered and finish the quiz.
             return await CompleteCurrentAsync(session, selected: null, isCorrect: false, timedOut: true, ct);
         }
         finally
@@ -183,11 +176,12 @@ public class GameService : IGameService
         var correct = session.CorrectAnswers + (isCorrect ? 1 : 0);
         var points = session.PointsEarned + (isCorrect ? session.Current.Points : 0);
         var isLast = session.CurrentIndex + 1 >= session.TotalQuestions;
+        var finishesQuiz = isLast || timedOut;
 
         var coinsAwarded = 0;
         var coinBalance = 0;
 
-        if (isLast)
+        if (finishesQuiz)
         {
             var passed = correct >= session.PassingScore;
             coinsAwarded = passed ? Math.Max(0, session.RewardCoins + (points * session.CoinsPerPoint)) : 0;
@@ -199,16 +193,25 @@ public class GameService : IGameService
         closed.IsCorrect = isCorrect;
         session.CorrectAnswers = correct;
         session.PointsEarned = points;
-        session.CurrentIndex++;
 
-        if (isLast)
+        if (finishesQuiz)
         {
+            // When the shared quiz clock expires mid-quiz, every remaining question is closed as timed out.
+            for (var i = session.CurrentIndex + 1; i < session.TotalQuestions; i++)
+            {
+                var unanswered = session.Questions[i];
+                unanswered.SelectedDisplayOption = null;
+                unanswered.TimedOut = true;
+                unanswered.IsCorrect = false;
+            }
+
+            session.CurrentIndex = session.TotalQuestions;
             session.IsGameOver = true;
             Store(session);
 
             try
             {
-                await _timerNotifier.NotifySessionEndedAsync(session.SessionId, "finished", ct);
+                await _timerNotifier.NotifySessionEndedAsync(session.SessionId, timedOut ? "timed_out" : "finished", ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -258,12 +261,9 @@ public class GameService : IGameService
                     CoinBalance: coinBalance));
         }
 
-        // The next question's clock starts now, on the server, regardless of client latency - plus the
-        // beat the client holds the closed question on screen before showing this one. Without that
-        // allowance the pause came straight out of the player's time: measured at 8.4 s of a nominal 10.
-        // Every player gets the same allowance, and the client caps its countdown at the question time,
-        // so nobody sees more than 10 s on the clock.
-        session.QuestionDeadlineUtc = DateTime.UtcNow.Add(QuestionTime).Add(TransitionAllowance);
+        session.CurrentIndex++;
+
+        // Shared quiz timer: QuizDeadlineUtc is fixed at start and never reset between questions.
         Store(session);
         try
         {
@@ -282,16 +282,16 @@ public class GameService : IGameService
             IsGameOver: false,
             NextQuestionNumber: session.CurrentQuestionNumber,
             NextQuestion: next,
-            NextQuestionExpiresAtUtc: session.QuestionDeadlineUtc,
+            NextQuestionExpiresAtUtc: session.QuizDeadlineUtc,
             NextQuestionRemainingMs: RemainingMs(session),
             Result: null);
     }
 
     // --- helpers -----------------------------------------------------------
 
-    /// <summary>The current question's deadline as a duration from now, for a client whose clock is not ours.</summary>
+    /// <summary>The quiz session's deadline as a duration from now, for a client whose clock is not ours.</summary>
     private static int RemainingMs(GameSession session) =>
-        (int)Math.Max(0, (session.QuestionDeadlineUtc - DateTime.UtcNow).TotalMilliseconds);
+        (int)Math.Max(0, (session.QuizDeadlineUtc - DateTime.UtcNow).TotalMilliseconds);
 
 
     private GameSession GetSession(Guid sessionId) =>

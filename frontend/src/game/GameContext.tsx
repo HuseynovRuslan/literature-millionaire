@@ -53,7 +53,7 @@ const initial: GameState = {
   questionNumber: 0,
   totalQuestions: 0,
   passingScore: 0,
-  secondsPerQuestion: 30,
+  secondsPerQuestion: 60,
   questionExpiresAtUtc: null,
   question: null,
   campaignId: null,
